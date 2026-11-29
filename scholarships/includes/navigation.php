@@ -144,7 +144,7 @@ $showAdmin = $isLoggedIn && in_array($normalizedRole, ['admin', 'super-admin'], 
               </li>
 
               <li>
-                <a class="dropdown-item" href="<?= e(APP_URL) ?>/admin/usage_statistics.php">
+                <a class="dropdown-item" href="<?= e(APP_URL) ?>/admin/admin_usage_statistics.php">
                   Usage Statistics
                 </a>
               </li>
