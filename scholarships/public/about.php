@@ -18,4 +18,6 @@ require_once __DIR__ . '/../includes/header.php';
    to Scholarships project and verified against each provider's official page.
    Always confirm details at the provider's official URL before applying.</p>
 
+<h3>The GitHub Link for this website</h3>
+   <p><a href="https://github.com/edencass/Group-1---ICS325" target="_blank" rel="noopener">Click Here!</a> </p>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
