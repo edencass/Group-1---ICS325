@@ -67,7 +67,7 @@ INSERT INTO categories (category_name)
 VALUES
 ('Merit-Based'),('Need-Based'),('Academic'),('Athletic'),('STEM'),
 ('Community Service'),('Leadership'),('Career-Specific'),('Minority Student'),
-('First-Generation Student'),('Trade School'),('State Resident'),('Essay Contest');
+('First-Generation Student'),('Trade School'),('State Resident'),('Essay Contest'),('Arts');
 
 -- 7. Insert Grade Levels
 INSERT INTO grade_levels (grade_name)
