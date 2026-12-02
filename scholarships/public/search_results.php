@@ -104,14 +104,21 @@ if ($categoryId > 0) {
     $params['category_id'] = $categoryId;
 }
 
-// 9. Sort by deadline or award amount
+// 9. Sort results
 $sortOrders = [
-    'deadline_asc' => 's.deadline IS NULL, s.deadline ASC',
-    'deadline_desc' => 's.deadline IS NULL, s.deadline DESC',
-    'amount_asc' => 's.amount IS NULL, s.amount ASC, s.deadline IS NULL, s.deadline ASC',
-    'amount_desc' => 's.amount IS NULL, s.amount DESC, s.deadline IS NULL, s.deadline ASC',
+    'title_asc' => 's.title ASC, s.scholarship_id ASC',
+    'title_desc' => 's.title DESC, s.scholarship_id ASC',
+    'provider_asc' => 'p.provider_name ASC, s.title ASC, s.scholarship_id ASC',
+    'provider_desc' => 'p.provider_name DESC, s.title ASC, s.scholarship_id ASC',
+    'deadline_asc' => 's.deadline IS NULL, s.deadline ASC, s.scholarship_id ASC',
+    'deadline_desc' => 's.deadline IS NULL, s.deadline DESC, s.scholarship_id ASC',
+    'amount_asc' => 's.amount IS NULL, s.amount ASC, s.deadline IS NULL, s.deadline ASC, s.scholarship_id ASC',
+    'amount_desc' => 's.amount IS NULL, s.amount DESC, s.deadline IS NULL, s.deadline ASC, s.scholarship_id ASC',
 ];
 $orderBy = $sortOrders[$sort] ?? $sortOrders['deadline_asc'];
+$pageSize = 30;
+$showAll = ($_GET['show_all'] ?? '') === '1';
+$page = max(1, (int)($_GET['page'] ?? 1));
 
 // 9. Renewable, essay, and financial-need requirements
 foreach ([
@@ -127,22 +134,49 @@ foreach ([
     }
 }
 
+$fromWhere = "FROM scholarships s
+          JOIN providers p ON p.provider_id = s.provider_id
+          LEFT JOIN states st ON st.state_id = s.state_id
+         WHERE " . implode(' AND ', $where);
+$countStmt = $pdo->prepare("SELECT COUNT(*) {$fromWhere}");
+$countStmt->execute($params);
+$totalResults = (int)$countStmt->fetchColumn();
+$totalPages = max(1, (int)ceil($totalResults / $pageSize));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $pageSize;
+
 $sql = "SELECT s.scholarship_id, s.title, s.amount, s.deadline, s.description,
                s.official_url, s.state_code, s.is_national, s.verification_date,
                st.state_name,
                p.provider_name
-          FROM scholarships s
-          JOIN providers p ON p.provider_id = s.provider_id
-          LEFT JOIN states st ON st.state_id = s.state_id
-         WHERE " . implode(' AND ', $where) . "
-         ORDER BY {$orderBy}
-         LIMIT 300";
+          {$fromWhere}
+         ORDER BY {$orderBy}";
+if (!$showAll) {
+    $sql .= " LIMIT {$pageSize} OFFSET {$offset}";
+}
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
+$firstResult = $totalResults === 0 ? 0 : ($showAll ? 1 : $offset + 1);
+$lastResult = $showAll ? $totalResults : min($offset + $pageSize, $totalResults);
 ?>
 
-<p class="text-muted small mb-3"><?= count($rows) ?> result<?= count($rows) === 1 ? '' : 's' ?> shown (max 300).</p>
+<p class="text-muted small mb-3">
+  Showing <?= $firstResult ?>-<?= $lastResult ?> of <?= $totalResults ?> result<?= $totalResults === 1 ? '' : 's' ?>.
+</p>
 
 <?php include __DIR__ . '/responsive.php'; ?>
+
+<?php if ($totalResults > $pageSize): ?>
+  <nav class="d-flex justify-content-center align-items-center gap-2 my-3" aria-label="Search result pages">
+    <?php if ($showAll): ?>
+      <button class="btn btn-outline-primary results-page-button" type="button" data-page="1" data-show-all="0">Show 30 per page</button>
+    <?php else: ?>
+      <button class="btn btn-outline-primary results-page-button" type="button" data-page="<?= max(1, $page - 1) ?>" data-show-all="0" <?= $page <= 1 ? 'disabled' : '' ?>>Previous</button>
+      <span class="text-muted">Page <?= $page ?> of <?= $totalPages ?></span>
+      <button class="btn btn-outline-primary results-page-button" type="button" data-page="<?= min($totalPages, $page + 1) ?>" data-show-all="0" <?= $page >= $totalPages ? 'disabled' : '' ?>>Next</button>
+      <button class="btn btn-link results-page-button" type="button" data-page="1" data-show-all="1">Show all results</button>
+    <?php endif; ?>
+  </nav>
+<?php endif; ?>

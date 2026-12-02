@@ -93,10 +93,14 @@ $sort = (string)($_GET['sort'] ?? 'deadline_asc');
     <label class="form-label" for="sort">Sort by</label>
     <select class="form-select" id="sort" name="sort">
       <?php foreach ([
+          'title_asc' => 'Scholarship name (A to Z)',
+          'title_desc' => 'Scholarship name (Z to A)',
+          'provider_asc' => 'Provider (A to Z)',
+          'provider_desc' => 'Provider (Z to A)',
           'deadline_asc' => 'Deadline (soonest first)',
           'deadline_desc' => 'Deadline (latest first)',
-          'amount_asc' => 'Award amount (lowest first)',
-          'amount_desc' => 'Award amount (highest first)',
+          'amount_asc' => 'Dollar amount (lowest first)',
+          'amount_desc' => 'Dollar amount (highest first)',
       ] as $value => $label): ?>
         <option value="<?= e($value) ?>" <?= $sort === $value ? 'selected' : '' ?>><?= e($label) ?></option>
       <?php endforeach; ?>
@@ -140,8 +144,11 @@ $(document).ready(function() {
   const resultsContainer = $('#resultsContainer');
   const searchStatus = $('#searchStatus');
 
-  function fetchResults() {
-    const formData = $('#searchForm').serialize();
+  function fetchResults(page = 1, showAll = false) {
+    const formData = $('#searchForm').serialize() + '&' + $.param({
+      page: page,
+      show_all: showAll ? 1 : 0
+    });
     resultsContainer.attr('aria-busy', 'true').css('opacity', '0.5');
     searchStatus.text('Updating search results.');
 
@@ -163,6 +170,10 @@ $(document).ready(function() {
   $('#searchForm').on('submit', function(e) {
     e.preventDefault();
     fetchResults();
+  });
+
+  resultsContainer.on('click', '.results-page-button', function() {
+    fetchResults(Number($(this).data('page')), Number($(this).data('show-all')) === 1);
   });
 
   // Trigger AJAX when dropdowns, range inputs, or checkbox change
