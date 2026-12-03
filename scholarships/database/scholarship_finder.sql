@@ -94,3 +94,40 @@ CREATE TABLE IF NOT EXISTS scholarships (
     leadership_requirement VARCHAR(20),
     other_requirements TEXT,
     application_method TEXT,
+    validation_messages LONGTEXT,
+    CONSTRAINT fk_scholarship_provider FOREIGN KEY (provider_id) REFERENCES providers(provider_id),
+    CONSTRAINT fk_scholarship_state FOREIGN KEY (state_id) REFERENCES states(state_id)
+);
+
+CREATE TABLE IF NOT EXISTS import_batches (
+    batch_id INT AUTO_INCREMENT PRIMARY KEY,
+    uploaded_by INT,
+    original_filename VARCHAR(255),
+    status VARCHAR(30) NOT NULL DEFAULT 'staged',
+    total_rows INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (uploaded_by) REFERENCES users(user_id)
+);
+
+CREATE TABLE IF NOT EXISTS import_staging_rows (
+    row_id INT AUTO_INCREMENT PRIMARY KEY,
+    batch_id INT NOT NULL,
+    row_number INT NOT NULL,
+    raw_data LONGTEXT NOT NULL,
+    validation_status VARCHAR(30) NOT NULL DEFAULT 'Ready',
+    validation_messages LONGTEXT,
+    FOREIGN KEY (batch_id) REFERENCES import_batches(batch_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    audit_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    action VARCHAR(100) NOT NULL,
+    table_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_audit_created_at (created_at),
+    INDEX idx_audit_action (action),
+    INDEX idx_audit_table_name (table_name),
+    INDEX idx_audit_user (user_id),
+    CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL
+);

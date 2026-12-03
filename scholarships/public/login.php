@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 
 $error = '';
 $email = '';
@@ -31,10 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($user && password_verify($password, $user['password_hash'])) {
             login_user((int) $user['user_id'], (string) $user['role_name']);
+            log_audit_event(db(), 'login', 'users', (int) $user['user_id']);
             header('Location: ' . APP_URL . '/public/index.php', true, 303);
             exit;
         }
 
+        log_audit_event(db(), 'login_failed', 'users', $user ? (int) $user['user_id'] : null);
         $error = 'Email or password is incorrect.';
     }
 }

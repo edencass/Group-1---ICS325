@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 require_role(['Super-admin']);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: users.php'); exit; }
@@ -28,9 +29,11 @@ if ((int)$user['is_active'] === 1) {
         }
     }
     $pdo->prepare('UPDATE users SET is_active = 0 WHERE user_id = ?')->execute([$id]);
+    log_audit_event($pdo, 'user_deactivate', 'users', current_user_id());
     $_SESSION['flash_success'] = 'User deactivated.';
 } else {
     $pdo->prepare('UPDATE users SET is_active = 1 WHERE user_id = ?')->execute([$id]);
+    log_audit_event($pdo, 'user_activate', 'users', current_user_id());
     $_SESSION['flash_success'] = 'User activated.';
 }
 

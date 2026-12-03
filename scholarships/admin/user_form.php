@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 require_role(['Super-admin']);
 
 $pdo = db();
@@ -37,8 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($isNew) {
             $stmt = $pdo->prepare('INSERT INTO users (email, role_id, password_hash, is_active) VALUES (?,?,?,1)');
             $stmt->execute([$email, $roleId, password_hash($password, PASSWORD_DEFAULT)]);
+            log_audit_event($pdo, 'create_user', 'users', current_user_id());
             $_SESSION['flash_success'] = 'User created.';
         } else {
+            $oldRoleId = (int)$row['role_id'];
             if ($password !== '') {
                 $stmt = $pdo->prepare('UPDATE users SET email = ?, role_id = ?, password_hash = ? WHERE user_id = ?');
                 $stmt->execute([$email, $roleId, password_hash($password, PASSWORD_DEFAULT), $id]);
@@ -47,6 +50,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare('UPDATE users SET email = ?, role_id = ? WHERE user_id = ?');
                 $stmt->execute([$email, $roleId, $id]);
                 $_SESSION['flash_success'] = 'User updated.';
+            }
+            if ($oldRoleId !== $roleId) {
+                log_audit_event($pdo, 'role_change', 'users', current_user_id());
             }
         }
         header('Location: users.php'); exit;

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 require_role(['Administrator', 'Super-admin']);
 
 $pdo = db();
@@ -14,6 +15,7 @@ $stmt = $pdo->query(
       ORDER BY s.scholarship_id ASC"
 );
 $rows = $stmt->fetchAll();
+log_audit_event($pdo, 'export', 'scholarships', current_user_id());
 
 // Set headers to force download
 header('Content-Type: text/csv; charset=utf-8');

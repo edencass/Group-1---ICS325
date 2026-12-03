@@ -86,12 +86,12 @@ $pages = [
         'Administrator' => 'Allowed',
         'Super-admin' => 'Allowed',
     ],
-    'admin/audit_log.php' => [
+    'admin/audit.php' => [
         'Logged out' => 'Redirected',
         'Visitor' => '403',
         'Student' => '403',
         'Parent' => '403',
-        'Administrator' => 'Allowed',
+        'Administrator' => '403',
         'Super-admin' => 'Allowed',
     ],
     'admin/import_stage.php' => [

@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
-require_role(['Administrator', 'Super-admin']);
+require_role(['Super-admin']);
 
 $page_title = 'Audit Log';
 $pdo = db();
@@ -133,7 +133,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="d-flex justify-content-end mt-3">
-      <a class="btn btn-outline-secondary me-2" href="<?= e(APP_URL) ?>/admin/audit_log.php">Clear filters</a>
+      <a class="btn btn-outline-secondary me-2" href="<?= e(APP_URL) ?>/admin/audit.php">Clear filters</a>
       <button type="submit" class="btn btn-primary">Apply filters</button>
     </div>
   </div>

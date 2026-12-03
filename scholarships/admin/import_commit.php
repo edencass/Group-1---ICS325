@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 require_role(['Administrator', 'Super-admin']);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: import_report.php'); exit; }
@@ -22,11 +23,11 @@ try {
     $addType  = $pdo->prepare('INSERT INTO provider_type (provider_type_name) VALUES (?)');
     $findProv = $pdo->prepare('SELECT provider_id FROM providers WHERE provider_name = ? LIMIT 1');
     $addProv  = $pdo->prepare('INSERT INTO providers (provider_type_id, provider_name, website) VALUES (?,?,?)');
-    
+
     $addSch   = $pdo->prepare('INSERT INTO scholarships
         (provider_id, state_id, state_code, title, description, amount, deadline, official_url, scope, is_national, open_date, verification_date, validation_messages)
         VALUES (:pid, :sid, :scode, :t, :d, :a, :dl, :url, :scope, :isnat, :od, :vd, :vmsg)');
-        
+
     $updStage = $pdo->prepare("UPDATE import_staging_rows SET validation_status = 'imported' WHERE row_id = ?");
 
     $findGrade = $pdo->prepare('SELECT grade_level_id FROM grade_levels WHERE grade_name = ? LIMIT 1');
@@ -34,7 +35,7 @@ try {
 
     $findField = $pdo->prepare('SELECT field_id FROM fields_of_study WHERE field_name = ? LIMIT 1');
     $addSchField = $pdo->prepare('INSERT INTO scholarship_fields (scholarship_id, field_id) VALUES (?,?)');
-    
+
     $findCat = $pdo->prepare('SELECT category_id FROM categories WHERE category_name = ? LIMIT 1');
     $addSchCat = $pdo->prepare('INSERT INTO scholarship_categories (scholarship_id, category_id) VALUES (?,?)');
 
@@ -80,7 +81,7 @@ try {
             'vd' => $c['verification_date'],
             'vmsg' => $vMsg
         ]);
-        
+
         $newSchId = (int)$pdo->lastInsertId();
 
         foreach (array_unique($c['grade_ids'] ?? []) as $g) {
@@ -107,13 +108,17 @@ try {
     }
 
     $pdo->prepare("UPDATE import_batches SET status = 'completed' WHERE batch_id = ?")->execute([$batchId]);
+    log_audit_event($pdo, 'import_commit', 'scholarships', current_user_id());
     $pdo->commit();
     unset($_SESSION['flash_error']);
     header('Location: import_report.php?batches=' . $batchId);
     exit;
 
 } catch (Throwable $ex) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+        log_audit_event($pdo, 'rollback', 'import_batches', current_user_id());
+    }
     $_SESSION['flash_error'] = 'Commit failed: ' . $ex->getMessage();
     header('Location: import_report.php?batches=' . $batchId);
     exit;

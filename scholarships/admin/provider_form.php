@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/scholarships_includes_audit (1).php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 require_role(['Administrator', 'Super-admin']);
 
 $pdo   = db();
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($typeId <= 0) $errors['provider_type_id'] = 'Choose a provider type.';
-    
+
     if ($website !== '') {
         if (!filter_var($website, FILTER_VALIDATE_URL) || !in_array(strtolower((string)parse_url($website, PHP_URL_SCHEME)), ['http','https'], true)) {
             $errors['website'] = 'Website must be a valid http(s) URL.';

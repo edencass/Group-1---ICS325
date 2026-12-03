@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/scholarship_repository.php';
+require_once __DIR__ . '/../includes/scholarships_includes_audit.php';
 require_role(['Administrator', 'Super-admin']);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -139,6 +140,12 @@ $cleaned = [
 try {
     $pdo->beginTransaction();
     persist_scholarship($pdo, $cleaned, $id > 0 ? $id : null, $issues);
+    log_audit_event(
+        $pdo,
+        $id > 0 ? 'scholarship_edit' : 'scholarship_create',
+        'scholarships',
+        current_user_id()
+    );
     $pdo->commit();
     $_SESSION['flash_success'] = $id > 0 ? 'Scholarship updated.' : 'Scholarship created.';
     header('Location: ' . APP_URL . '/admin/scholarships.php');
@@ -146,6 +153,7 @@ try {
 } catch (Throwable $exception) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
+        log_audit_event($pdo, 'rollback', 'scholarships', current_user_id());
     }
     error_log('Scholarship save failed: ' . $exception->getMessage());
     $_SESSION['flash_error'] = 'The scholarship could not be saved. Please check the database and try again.';
