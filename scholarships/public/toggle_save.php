@@ -2,54 +2,66 @@
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/db.php';
 
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
 
-if (!is_logged_in()) {
-    echo json_encode(['success' => false, 'error' => 'You must be logged in to save.']);
+$respond = static function (array $body, int $status = 200): never {
+    http_response_code($status);
+    echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     exit;
+};
+
+if (!is_logged_in() || current_user_id() === null) {
+    $respond(['success' => false, 'error' => 'You must be logged in.'], 401);
 }
-
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    echo json_encode(['success' => false, 'error' => 'Invalid request method.']);
-    exit;
+    header('Allow: POST');
+    $respond(['success' => false, 'error' => 'Invalid request method.'], 405);
 }
 
 csrf_verify();
-
-$action = $_POST['action'] ?? '';
-$scholarshipId = (int)($_POST['scholarship_id'] ?? 0);
-$savedId = (int)($_POST['saved_id'] ?? 0);
-$userId = current_user_id();
+$action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+$scholarshipId = filter_var($_POST['scholarship_id'] ?? null, FILTER_VALIDATE_INT);
+$savedId = filter_var($_POST['saved_id'] ?? null, FILTER_VALIDATE_INT);
+$userId = (int)current_user_id();
 $pdo = db();
 
 try {
-    if ($action === 'save' && $scholarshipId > 0) {
-        // Check if already saved
-        $check = $pdo->prepare('SELECT saved_id FROM saved_scholarships WHERE user_id = ? AND scholarship_id = ?');
-        $check->execute([$userId, $scholarshipId]);
-        $existing = $check->fetchColumn();
+    if ($action === 'save' && $scholarshipId !== false && $scholarshipId > 0) {
+        $exists = $pdo->prepare('SELECT scholarship_id FROM scholarships WHERE scholarship_id = ?');
+        $exists->execute([$scholarshipId]);
+        if ($exists->fetchColumn() === false) {
+            $respond(['success' => false, 'error' => 'Scholarship not found.'], 404);
+        }
 
-        if ($existing) {
-            echo json_encode(['success' => true, 'action' => 'already_saved']);
-        } else {
-            $stmt = $pdo->prepare('INSERT INTO saved_scholarships (user_id, scholarship_id, status) VALUES (?, ?, "Interested")');
-            $stmt->execute([$userId, $scholarshipId]);
-            echo json_encode(['success' => true, 'action' => 'saved']);
+        $hasStatus = false;
+        try {
+            $column = $pdo->query("SHOW COLUMNS FROM saved_scholarships LIKE 'status'");
+            $hasStatus = $column !== false && $column->fetch(PDO::FETCH_ASSOC) !== false;
+        } catch (Throwable $exception) {
+            $hasStatus = false;
         }
-    } elseif ($action === 'unsave' && $savedId > 0) {
-        // Verify ownership before deleting
-        $stmt = $pdo->prepare('DELETE FROM saved_scholarships WHERE saved_id = ? AND user_id = ?');
-        $stmt->execute([$savedId, $userId]);
-        
-        if ($stmt->rowCount() > 0) {
-            echo json_encode(['success' => true, 'action' => 'unsaved']);
+
+        if ($hasStatus) {
+            $save = $pdo->prepare("INSERT IGNORE INTO saved_scholarships (user_id, scholarship_id, status) VALUES (?, ?, 'Interested')");
         } else {
-            echo json_encode(['success' => false, 'error' => 'Record not found or permission denied.']);
+            $save = $pdo->prepare('INSERT IGNORE INTO saved_scholarships (user_id, scholarship_id) VALUES (?, ?)');
         }
-    } else {
-        echo json_encode(['success' => false, 'error' => 'Invalid action or IDs.']);
+        $save->execute([$userId, $scholarshipId]);
+        $respond(['success' => true, 'action' => $save->rowCount() === 0 ? 'already_saved' : 'saved']);
     }
-} catch (Throwable $e) {
-    error_log('Toggle save error: ' . $e->getMessage());
-    echo json_encode(['success' => false, 'error' => 'Database error.']);
+
+    if ($action === 'unsave' && $savedId !== false && $savedId > 0) {
+        // Include the session owner in the DELETE to prevent cross-account removal.
+        $remove = $pdo->prepare('DELETE FROM saved_scholarships WHERE saved_id = ? AND user_id = ?');
+        $remove->execute([$savedId, $userId]);
+        if ($remove->rowCount() !== 1) {
+            $respond(['success' => false, 'error' => 'Saved scholarship not found.'], 404);
+        }
+        $respond(['success' => true, 'action' => 'unsaved']);
+    }
+
+    $respond(['success' => false, 'error' => 'Invalid action or ID.'], 400);
+} catch (Throwable $exception) {
+    error_log('Toggle save error: ' . $exception->getMessage());
+    $respond(['success' => false, 'error' => 'The saved scholarship could not be updated.'], 500);
 }
